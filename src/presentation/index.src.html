@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LXTools Dependency Graph</title>
+<style>
+:root{
+  --ink:#1B2A3A; --ink2:#243649; --ink3:#30465d; --inkText:#D9E2EC; --inkMute:#8FA3B8;
+  --canvas:#EEF1F4; --paper:#FFFFFF; --rule:#C9D2DC; --text:#1B2A3A; --mute:#5B6B7C;
+  --signal:#D7263D; --ok:#2E9E6A; --warn:#C98A12; --off:#8A96A3;
+  --t-virtual:#D7263D; --t-policy:#7C5CC4; --t-irule:#C98A12; --t-profile:#3B7BC8; --t-persistence:#2A9CB8;
+  --t-pool:#2E9E6A; --t-snatpool:#16897A; --t-datagroup:#B5487F; --t-member:#6E9F2A; --t-node:#4F7A5E; --t-monitor:#D9682B;
+  --sans: "IBM Plex Sans","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono: "IBM Plex Mono","Cascadia Code",Consolas,"SF Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 var(--sans);color:var(--text);background:var(--canvas);display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:12.5px}
+
+/* header */
+header{background:var(--ink);color:var(--inkText);display:flex;align-items:center;gap:16px;padding:0 16px;height:52px;flex:none;border-bottom:1px solid #0e1822}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand svg{flex:none}
+.brand h1{font-size:15px;font-weight:600;margin:0;white-space:nowrap;letter-spacing:.1px}
+.brand .sub{font-size:11px;color:var(--inkMute);white-space:nowrap;margin-top:1px}
+.spacer{flex:1}
+.lab{font-size:12px;color:#F3C2C8;border:1px solid #7a2a35;border-radius:3px;padding:2px 7px;white-space:nowrap}
+.hbtn{background:var(--ink2);border:1px solid var(--ink3);color:var(--inkText);border-radius:4px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.hbtn:hover{background:var(--ink3)}
+select.hsel{background:var(--ink2);border:1px solid var(--ink3);color:var(--inkText);border-radius:4px;padding:5px 6px}
+
+/* layout */
+main{flex:1;display:grid;grid-template-columns:300px 1fr 360px;min-height:0}
+aside.rail{background:var(--ink);color:var(--inkText);display:flex;flex-direction:column;min-height:0;border-right:1px solid #0e1822}
+.rail-top{padding:12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--ink3)}
+.search{width:100%;background:var(--ink2);border:1px solid var(--ink3);border-radius:4px;padding:7px 9px;color:var(--inkText)}
+.search::placeholder{color:var(--inkMute)}
+.row{display:flex;gap:8px;align-items:center}
+.row select{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ink3);background:transparent;color:var(--inkMute);border-radius:3px;padding:2px 6px;font-size:12px;cursor:pointer}
+.chip i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.chip[aria-pressed="true"]{color:var(--inkText);background:var(--ink2);border-color:#4a6580}
+.chip b{font-weight:500;color:var(--inkMute)}
+.toggles{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--inkMute)}
+.toggles label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.list{flex:1;overflow:auto;padding:4px 0}
+.item{display:grid;grid-template-columns:4px 1fr auto;gap:8px;align-items:center;padding:5px 12px 5px 0;cursor:pointer;border-left:0}
+.item .bar{height:100%;min-height:26px}
+.item .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.item .sub{display:block;font-size:11.5px;color:var(--inkMute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .cnt{font-size:11.5px;color:var(--inkMute);font-variant-numeric:tabular-nums}
+.item:hover{background:var(--ink2)}
+.item[aria-selected="true"]{background:var(--ink3)}
+.list .more{padding:8px 12px;color:var(--inkMute);font-size:12px}
+
+/* center */
+section.center{display:flex;flex-direction:column;min-width:0;min-height:0}
+.tabs{display:flex;gap:2px;padding:8px 12px 0;background:var(--canvas);border-bottom:1px solid var(--rule);flex:none}
+.tab{border:1px solid transparent;border-bottom:none;background:none;padding:7px 14px;border-radius:4px 4px 0 0;cursor:pointer;color:var(--mute)}
+.tab[aria-selected="true"]{background:var(--paper);border-color:var(--rule);color:var(--text);margin-bottom:-1px;font-weight:500}
+.tab .n{font-size:11.5px;color:var(--mute);margin-left:4px}
+.pane{flex:1;min-height:0;display:none;position:relative}
+.pane.on{display:flex;flex-direction:column}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;background:var(--paper);border-bottom:1px solid var(--rule)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:4px;overflow:hidden}
+.seg button{border:none;background:var(--paper);padding:5px 10px;cursor:pointer;color:var(--mute)}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.tbtn{border:1px solid var(--rule);background:var(--paper);border-radius:4px;padding:5px 9px;cursor:pointer}
+.tbtn:hover{border-color:#9fb0c2}
+.tlabel{font-size:12.5px;color:var(--mute);display:flex;align-items:center;gap:6px}
+#graphWrap{flex:1;position:relative;overflow:hidden;background-color:var(--canvas);
+  background-image:radial-gradient(#c3ccd6 1px,transparent 1px);background-size:22px 22px;touch-action:none;cursor:grab}
+#graphWrap.drag{cursor:grabbing}
+#graph{position:absolute;inset:0;width:100%;height:100%}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none}
+.empty div{max-width:440px;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:18px 20px;pointer-events:auto}
+.empty h2{font-size:16px;margin:0 0 6px}
+.empty p{margin:0 0 6px;color:var(--mute)}
+.legend{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.94);border:1px solid var(--rule);border-radius:4px;padding:6px 8px;font-size:11.5px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:calc(100% - 24px)}
+.legend span{display:inline-flex;align-items:center;gap:4px;color:var(--mute)}
+.legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.legend .ln{width:18px;height:0;border-top:1.5px dashed #7d8b99;border-radius:0}
+
+/* svg graph */
+.gnode{cursor:pointer}
+.gnode rect.box{fill:#fff;stroke:#b4c0cc;stroke-width:1}
+.gnode:hover rect.box{stroke:#5d7086}
+.gnode.root rect.box{stroke:var(--signal);stroke-width:2}
+.gnode.sel rect.box{stroke:var(--ink);stroke-width:2}
+.gnode.missing rect.box{stroke:var(--signal);stroke-dasharray:4 3;fill:#fff5f6}
+.gnode.system{opacity:.62}
+.gnode.dim{opacity:.18}
+.gnode text.nm{font:500 12.5px var(--sans);fill:var(--text)}
+.gnode text.sub{font:11px var(--mono);fill:var(--mute)}
+.gnode text.tag{font:600 9.5px var(--sans);fill:#fff;letter-spacing:.3px}
+.gedge{fill:none;stroke:#8d9aa8;stroke-width:1.3}
+.gedge.low{stroke-dasharray:5 4}
+.gedge.hl{stroke:var(--ink);stroke-width:2}
+.gedge.dim{opacity:.12}
+.colhead{font:500 12px var(--sans);fill:var(--mute)}
+
+/* tables */
+.scroll{flex:1;overflow:auto;padding:14px 16px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;border-bottom:1px solid var(--rule);padding:6px 8px;position:sticky;top:0;background:var(--paper)}
+td{border-bottom:1px solid #e6eaef;padding:6px 8px;vertical-align:top}
+tr.click{cursor:pointer}
+tr.click:hover td{background:#f4f7fa}
+.tdot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+h3.sec{font-size:14px;margin:22px 0 8px;display:flex;align-items:baseline;gap:8px}
+h3.sec:first-child{margin-top:0}
+h3.sec small{font-weight:400;color:var(--mute);font-size:12.5px}
+.note{color:var(--mute);font-size:12.5px;margin:0 0 10px;max-width:72ch}
+.impact-hero{display:flex;gap:18px;align-items:flex-end;margin-bottom:14px;flex-wrap:wrap}
+.impact-hero .big{font-size:44px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.impact-hero .big.hot{color:var(--signal)}
+.impact-hero .what{color:var(--mute);max-width:52ch}
+.chain{font-family:var(--mono);font-size:12px;color:var(--mute)}
+.chain b{color:var(--text);font-weight:500}
+
+/* details */
+aside.detail{background:var(--paper);border-left:1px solid var(--rule);overflow:auto;min-height:0}
+.d-empty{padding:22px 18px;color:var(--mute)}
+.d-head{padding:16px 18px 12px;border-bottom:1px solid var(--rule)}
+.d-type{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.d-type i{width:10px;height:10px;border-radius:2px}
+.d-name{font-size:17px;font-weight:600;margin:4px 0 2px;word-break:break-all}
+.d-path{color:var(--mute);word-break:break-all}
+.d-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.d-sec{padding:12px 18px;border-bottom:1px solid #e6eaef}
+.d-sec h4{font-size:12.5px;margin:0 0 8px;color:var(--mute);font-weight:600}
+dl.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px}
+dl.kv dt{color:var(--mute)}
+dl.kv dd{margin:0;word-break:break-word}
+.rel{display:grid;grid-template-columns:8px 1fr;gap:2px 8px;padding:4px 0;cursor:pointer;align-items:baseline}
+.rel:hover .rn{text-decoration:underline}
+.rel i{width:8px;height:8px;border-radius:2px;margin-top:4px}
+.rel .rn{font-size:13px;word-break:break-all}
+.rel .rr{grid-column:2;font-size:11.5px;color:var(--mute)}
+.badge{display:inline-block;font-size:11px;border-radius:3px;padding:0 5px;border:1px solid currentColor;margin-left:4px;vertical-align:1px}
+.st-up{color:var(--ok)} .st-down{color:var(--signal)} .st-off{color:var(--off)} .st-warn{color:var(--warn)}
+pre.code{margin:0;max-height:320px;overflow:auto;background:#f5f7f9;border:1px solid #e1e6eb;border-radius:4px;padding:8px 10px;font:12px/1.5 var(--mono);white-space:pre}
+pre.code mark{background:#ffe7a8;color:inherit;border-radius:2px}
+.cmd{display:flex;gap:6px;align-items:center}
+.cmd code{flex:1;background:#f5f7f9;border:1px solid #e1e6eb;border-radius:4px;padding:5px 8px;font:12px var(--mono);overflow:auto;white-space:nowrap}
+
+/* modal + progress */
+.overlay{position:fixed;inset:0;background:rgba(18,30,42,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.overlay.on{display:flex}
+.modal{background:var(--paper);border-radius:6px;width:min(380px,100%);padding:20px;box-shadow:0 12px 40px rgba(10,20,30,.35)}
+.modal h2{margin:0 0 4px;font-size:17px}
+.modal p{margin:0 0 14px;color:var(--mute);font-size:13px}
+.modal label{display:block;font-size:12.5px;color:var(--mute);margin:10px 0 4px}
+.modal input{width:100%;border:1px solid var(--rule);border-radius:4px;padding:7px 9px}
+.modal .act{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.primary{background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:4px;padding:6px 14px;cursor:pointer}
+.err{color:var(--signal);font-size:12.5px;min-height:18px;margin-top:8px}
+#progress{position:absolute;top:0;left:0;right:0;height:3px;background:transparent;z-index:5;overflow:hidden;display:none}
+#progress.on{display:block}
+#progress i{display:block;height:100%;width:30%;background:var(--signal);animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+@media (prefers-reduced-motion:reduce){#progress i{animation:none;width:100%;opacity:.6}}
+.status{font-size:12px;color:var(--mute);padding:6px 12px;background:var(--paper);border-top:1px solid var(--rule);display:flex;gap:12px;flex-wrap:wrap}
+.status .w{color:var(--warn)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:4px;font-size:13px;z-index:30;display:none}
+.toast.on{display:block}
+
+.mobile-nav{display:none}
+@media (max-width:1100px){ main{grid-template-columns:260px 1fr 320px} }
+@media (max-width:860px){
+  header{height:auto;flex-wrap:wrap;padding:8px 12px;gap:8px}
+  main{grid-template-columns:1fr;position:relative}
+  aside.rail,aside.detail{position:absolute;inset:0;z-index:4;display:none}
+  main[data-view="rail"] aside.rail{display:flex}
+  main[data-view="detail"] aside.detail{display:block}
+  .mobile-nav{display:flex;gap:2px;background:var(--ink);padding:4px 8px 6px}
+  .mobile-nav button{flex:1;background:var(--ink2);border:1px solid var(--ink3);color:var(--inkText);border-radius:4px;padding:6px}
+  .mobile-nav button[aria-pressed="true"]{background:var(--inkText);color:var(--ink)}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <rect x="1" y="9" width="7" height="8" rx="1.5" fill="#D7263D"/>
+      <rect x="18" y="2" width="7" height="7" rx="1.5" fill="#2E9E6A"/>
+      <rect x="18" y="17" width="7" height="7" rx="1.5" fill="#D9682B"/>
+      <path d="M8 13 C13 13 13 5.5 18 5.5 M8 13 C13 13 13 20.5 18 20.5" stroke="#D9E2EC" stroke-width="1.4" fill="none"/>
+    </svg>
+    <div><h1>LXTools Dependency Graph</h1><div class="sub">Object dependency explorer</div></div>
+  </div>
+  <span class="spacer"></span>
+  <label class="sr" for="modeSel" style="position:absolute;left:-9999px">Data source</label>
+  <select id="modeSel" class="hsel" title="Data source">
+    <option value="direct">Direct (your role)</option>
+    <option value="server">Server (worker)</option>
+  </select>
+  <button class="hbtn" id="btnReload" title="Read the configuration again">Reload</button>
+  <button class="hbtn" id="btnLogout" hidden>Sign out</button>
+  <span class="lab" title="Read-only. Not an F5 product.">For lab / debug use only</span>
+</header>
+<nav class="mobile-nav" aria-label="Views">
+  <button data-mv="rail" aria-pressed="false">Objects</button>
+  <button data-mv="center" aria-pressed="true">Graph</button>
+  <button data-mv="detail" aria-pressed="false">Details</button>
+</nav>
+<main id="main" data-view="center">
+  <aside class="rail" aria-label="Objects">
+    <div class="rail-top">
+      <input class="search" id="q" type="search" placeholder="Find VS, pool, IP, iRule &hellip;" autocomplete="off" aria-label="Find object">
+      <div class="row">
+        <select id="partSel" class="hsel" aria-label="Partition"></select>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Object types"></div>
+      <div class="toggles">
+        <label><input type="checkbox" id="optSystem"> Show built-in /Common objects</label>
+        <label><input type="checkbox" id="optLow" checked> Include iRule matches without keyword</label>
+        <label><input type="checkbox" id="optZero"> Hide objects with 0&times;</label>
+      </div>
+    </div>
+    <div class="list" id="list" role="listbox" aria-label="Object list"></div>
+  </aside>
+
+  <section class="center">
+    <div id="progress"><i></i></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="graph" aria-selected="true">Graph</button>
+      <button class="tab" role="tab" data-tab="impact" aria-selected="false">Impact</button>
+      <button class="tab" role="tab" data-tab="report" aria-selected="false">Unused &amp; broken<span class="n" id="nReport"></span></button>
+      <button class="tab" role="tab" data-tab="edges" aria-selected="false">Relations<span class="n" id="nEdges"></span></button>
+    </div>
+
+    <div class="pane on" id="pane-graph" role="tabpanel">
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Direction">
+          <button data-dir="down" aria-pressed="true" title="What does this object use?">Uses</button>
+          <button data-dir="up" aria-pressed="false" title="Where is this object used?">Where-used</button>
+          <button data-dir="both" aria-pressed="false">Both</button>
+        </div>
+        <label class="tlabel">Depth <input type="range" id="depth" min="1" max="8" value="5" aria-label="Depth"><span id="depthV">5</span></label>
+        <span class="spacer"></span>
+        <button class="tbtn" id="zIn" title="Zoom in" aria-label="Zoom in">+</button>
+        <button class="tbtn" id="zOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
+        <button class="tbtn" id="zFit">Fit</button>
+        <button class="tbtn" id="expSvg">SVG</button>
+        <button class="tbtn" id="expMmd" title="Copy as Mermaid flowchart">Mermaid</button>
+      </div>
+      <div id="graphWrap">
+        <svg id="graph" role="img" aria-label="Dependency graph"></svg>
+        <div class="empty" id="graphEmpty"><div>
+          <h2>Pick an object to trace</h2>
+          <p>Choose a virtual server, pool, monitor, iRule, profile or data group on the left. &ldquo;Uses&rdquo; follows it down to members and monitors, &ldquo;Where-used&rdquo; walks back up to every virtual server that depends on it.</p>
+        </div></div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-impact" role="tabpanel"><div class="scroll" id="impactBody"></div></div>
+    <div class="pane" id="pane-report" role="tabpanel"><div class="scroll" id="reportBody"></div></div>
+    <div class="pane" id="pane-edges" role="tabpanel">
+      <div class="toolbar">
+        <input class="tbtn" id="edgeQ" type="search" placeholder="Filter relations" style="min-width:220px" aria-label="Filter relations">
+        <span class="spacer"></span>
+        <button class="tbtn" id="expCsv">Export CSV</button>
+        <button class="tbtn" id="expJson">Export JSON</button>
+      </div>
+      <div class="scroll" id="edgesBody"></div>
+    </div>
+    <div class="status" id="status"></div>
+  </section>
+
+  <aside class="detail" id="detail" aria-label="Details"><div class="d-empty">No object selected.</div></aside>
+</main>
+
+<div class="overlay" id="loginOv" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <form class="modal" id="loginForm">
+    <h2 id="loginTitle">Sign in to iControl REST</h2>
+    <p>The browser session was not accepted by /mgmt. Sign in with a BIG-IP account; what you see follows that account's role. The token is kept in memory only.</p>
+    <label for="lu">User name</label><input id="lu" autocomplete="username" required>
+    <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+    <label for="lprov">Login provider</label><input id="lprov" value="tmos">
+    <div class="err" id="loginErr"></div>
+    <div class="act"><button class="primary" type="submit">Sign in</button></div>
+  </form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*__CORE__*/
+</script>
+<script>
+(function () {
+'use strict';
+const DG = window.DepGraph;
+const T = DG.TYPES;
+const ORDER = ['virtual','policy','irule','profile','persistence','pool','snatpool','datagroup','member','node','monitor'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col = t => getComputedStyle(document.documentElement).getPropertyValue('--t-' + t).trim() || '#888';
+const COLORS = {}; ORDER.forEach(t => COLORS[t] = col(t));
+
+const S = {
+  graph: null, idx: null, mode: 'direct', token: null,
+  sel: null, dir: 'down', depth: 5,
+  types: Object.fromEntries(ORDER.map(t => [t, true])),
+  part: '*', q: '', showSystem: false, showLow: true, hideZero: false,
+  view: { x: 0, y: 0, k: 1 }, layout: null
+};
+let listLimit = 400;
+
+/* ---------- utils ---------- */
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200); }
+function busy(on) { $('#progress').classList.toggle('on', !!on); }
+function download(name, text, type) {
+  const blob = new Blob([text], { type: type || 'text/plain' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); toast((what || 'Text') + ' copied'); }
+  catch (e) { download((what || 'export').toLowerCase().replace(/\s+/g, '-') + '.txt', text); }
+}
+function stateClass(n) {
+  const a = n.attrs || {};
+  if (n.type === 'virtual') return a.enabled === 'disabled' ? 'st-off' : '';
+  if (n.type !== 'member' && n.type !== 'node') return '';
+  if (a.session === 'user-disabled' || /user-down/.test(a.state || '')) return 'st-off';
+  if (a.state === 'up') return 'st-up';
+  if (a.state === 'down') return 'st-down';
+  return 'st-warn';
+}
+function subline(n) {
+  const a = n.attrs || {};
+  switch (n.type) {
+    case 'virtual': return a.destination || '';
+    case 'pool': return (a.members || 0) + ' members, ' + (a.lbMode || '');
+    case 'member': return (n.pool ? n.pool.split('/').pop() : '') + (a.state ? ', ' + a.state : '');
+    case 'node': return a.address || '';
+    case 'monitor': case 'profile': case 'persistence': return a.kind || '';
+    case 'datagroup': return (a.storage || '') + (a.dgType ? ' ' + a.dgType : '');
+    case 'irule': return a.lines ? a.lines + ' lines' : '';
+    case 'policy': return (a.rules != null ? a.rules + ' rules, ' : '') + (a.status || '');
+    case 'snatpool': return a.members || '';
+    default: return '';
+  }
+}
+
+/* ---------- data loading ---------- */
+class AuthError extends Error {}
+async function api(path, opts) {
+  const headers = { 'Accept': 'application/json' };
+  if (S.token) headers['X-F5-Auth-Token'] = S.token;
+  const r = await fetch('/mgmt' + path, Object.assign({ headers, credentials: 'same-origin', cache: 'no-store' }, opts || {}));
+  if (r.status === 401) throw new AuthError('401 Unauthorized');
+  const ct = r.headers.get('content-type') || '';
+  if (!ct.includes('json')) throw new Error('No iControl REST endpoint (HTTP ' + r.status + ')');
+  const body = await r.json();
+  if (!r.ok) throw new Error((body && body.message) || ('HTTP ' + r.status));
+  return body;
+}
+async function load() {
+  busy(true); setStatus('Reading configuration \u2026');
+  try {
+    let g;
+    if (S.mode === 'server') {
+      g = await api('/shared/lxtools/dependency-graph?action=graph');
+    } else {
+      let n = 0;
+      const raw = await DG.collect(p => api(p), { fullInventory: true, concurrency: 6 }, (msg) => { n++; setStatus('Reading ' + msg + ' \u2026 (' + n + ')'); });
+      if (raw.warnings.some(w => /401/.test(w))) throw new AuthError('401');
+      raw.source = 'direct';
+      g = DG.build(raw);
+    }
+    setGraph(g);
+  } catch (e) {
+    if (e instanceof AuthError) { openLogin(); setStatus('Sign-in required'); }
+    else { setStatus('Could not read the configuration: ' + e.message); toast(e.message); }
+  } finally { busy(false); }
+}
+function setGraph(g) {
+  S.graph = g; S.idx = DG.index(g);
+  const m = g.meta || {};
+  const parts = [...new Set(g.nodes.map(n => n.partition))].sort();
+  $('#partSel').innerHTML = '<option value="*">All partitions</option>' + parts.map(p => `<option>${esc(p)}</option>`).join('');
+  $('#partSel').value = parts.includes(S.part) ? S.part : '*'; S.part = $('#partSel').value;
+  if (S.sel && !S.idx.byId[S.sel]) S.sel = null;
+  if (!S.sel) { const first = g.nodes.find(n => n.type === 'virtual'); if (first && innerWidth > 860) S.sel = first.id; }
+  renderChips(); renderList(); renderAll(true);
+  const warn = (m.warnings || []).length;
+  setStatus(`${g.nodes.length} objects, ${g.edges.length} relations` + (m.durationMs ? `, ${m.durationMs} ms` : '') + ' | source: ' + (m.source || S.mode), warn ? `${warn} read warnings (see Unused & broken)` : '');
+}
+function setStatus(msg, warn) { $('#status').innerHTML = esc(msg) + (warn ? ` <span class="w">${esc(warn)}</span>` : ''); }
+
+/* ---------- login ---------- */
+function openLogin() { $('#loginErr').textContent = ''; $('#loginOv').classList.add('on'); setTimeout(() => $('#lu').focus(), 30); }
+$('#loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('#loginErr').textContent = '';
+  try {
+    const r = await fetch('/mgmt/shared/authn/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: $('#lu').value, password: $('#lp').value, loginProviderName: $('#lprov').value || 'tmos' }) });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok || !b.token) throw new Error(b.message || ('Sign-in failed (HTTP ' + r.status + ')'));
+    S.token = b.token.token; $('#lp').value = '';
+    $('#loginOv').classList.remove('on'); $('#btnLogout').hidden = false; load();
+  } catch (e) { $('#loginErr').textContent = e.message; }
+});
+$('#btnLogout').onclick = async () => {
+  if (S.token) { try { await fetch('/mgmt/shared/authz/tokens/' + encodeURIComponent(S.token), { method: 'DELETE', headers: { 'X-F5-Auth-Token': S.token } }); } catch (e) {} }
+  S.token = null; $('#btnLogout').hidden = true; toast('Signed out');
+};
+
+/* ---------- sidebar ---------- */
+function visibleNode(n) {
+  if (!S.showSystem && n.system) return false;
+  if (S.part !== '*' && n.partition !== S.part) return false;
+  // Same rule as the list badge: virtual servers show no count, so they are never hidden here.
+  if (S.hideZero && n.type !== 'virtual' && !(S.idx.inc[n.id] || []).length) return false;
+  return true;
+}
+function renderChips() {
+  const counts = {}; ORDER.forEach(t => counts[t] = 0);
+  S.graph.nodes.forEach(n => { if (visibleNode(n)) counts[n.type]++; });
+  $('#chips').innerHTML = ORDER.map(t => `<button class="chip" data-t="${t}" aria-pressed="${S.types[t]}" title="${T[t].label}"><i style="background:${COLORS[t]}"></i>${T[t].label}<b>${counts[t]}</b></button>`).join('');
+}
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const t = b.dataset.t;
+  if (e.altKey || e.metaKey) { ORDER.forEach(x => S.types[x] = x === t); } else S.types[t] = !S.types[t];
+  renderChips(); renderList(); renderGraph(false);
+});
+function matches(n) {
+  if (!S.types[n.type] || !visibleNode(n)) return false;
+  if (!S.q) return true;
+  const q = S.q.toLowerCase();
+  return n.fullPath.toLowerCase().includes(q) || String((n.attrs || {}).destination || '').includes(q) || String((n.attrs || {}).address || '').includes(q);
+}
+function renderList() {
+  if (!S.graph) return;
+  const list = S.graph.nodes.filter(matches).sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || a.fullPath.localeCompare(b.fullPath));
+  const shown = list.slice(0, listLimit);
+  $('#list').innerHTML = shown.map(n => {
+    const used = (S.idx.inc[n.id] || []).length;
+    return `<div class="item" role="option" tabindex="0" data-id="${esc(n.id)}" aria-selected="${n.id === S.sel}">
+      <span class="bar" style="background:${COLORS[n.type]}"></span>
+      <span class="nm">${esc(n.name)}<span class="sub">${esc(T[n.type].label)}, ${esc(n.partition)}${subline(n) && n.type !== 'pool' ? ', ' + esc(subline(n)) : ''}</span></span>
+      <span class="cnt" title="Used by ${used}">${n.type === 'virtual' ? '' : used + '\u00D7'}</span></div>`;
+  }).join('') + (list.length > shown.length ? `<div class="more">${list.length - shown.length} more. Refine the search to narrow the list.</div>` : (list.length ? '' : '<div class="more">No objects match.</div>'));
+}
+$('#list').addEventListener('click', e => { const it = e.target.closest('.item'); if (it) select(it.dataset.id, true); });
+$('#list').addEventListener('keydown', e => { if (e.key === 'Enter') { const it = e.target.closest('.item'); if (it) select(it.dataset.id, true); } });
+let qT; $('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value.trim(); renderList(); }, 120); });
+$('#partSel').addEventListener('change', e => { S.part = e.target.value; renderChips(); renderList(); renderGraph(true); });
+$('#optSystem').addEventListener('change', e => { S.showSystem = e.target.checked; renderChips(); renderList(); renderAll(false); });
+$('#optLow').addEventListener('change', e => { S.showLow = e.target.checked; renderAll(false); });
+$('#optZero').addEventListener('change', e => { S.hideZero = e.target.checked; renderChips(); renderList(); });
+
+function select(id, fit) {
+  S.sel = id;
+  document.querySelectorAll('#list .item').forEach(el => el.setAttribute('aria-selected', el.dataset.id === id));
+  try { history.replaceState(null, '', '#' + encodeURIComponent(id)); } catch (e) {}
+  renderAll(fit);
+  if (innerWidth <= 860) setMobileView('center');
+}
+
+/* ---------- graph layout + render ---------- */
+const NW = 232, NH = 44, VGAP = 12, CGAP = 92;
+function currentSub() {
+  if (!S.sel || !S.idx.byId[S.sel]) return null;
+  const opts = { hideLow: !S.showLow, hideSystem: !S.showSystem, types: S.types };
+  const sub = DG.subgraph(S.graph, S.idx, S.sel, S.dir, S.depth, opts);
+  if (S.part !== '*') {
+    const keep = new Set(sub.nodes.filter(n => n.id === S.sel || n.partition === S.part || n.partition === 'Common').map(n => n.id));
+    sub.nodes = sub.nodes.filter(n => keep.has(n.id)); sub.edges = sub.edges.filter(e => keep.has(e.from) && keep.has(e.to));
+  }
+  return sub;
+}
+function layout(sub) {
+  const cols = {};
+  sub.nodes.forEach(n => { const r = T[n.type].rank; (cols[r] = cols[r] || []).push(n); });
+  const ranks = Object.keys(cols).map(Number).sort((a, b) => a - b);
+  const pos = {};
+  // initial order
+  ranks.forEach(r => cols[r].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || a.name.localeCompare(b.name)));
+  const nbr = {}; sub.nodes.forEach(n => nbr[n.id] = []);
+  sub.edges.forEach(e => { nbr[e.from] && nbr[e.from].push(e.to); nbr[e.to] && nbr[e.to].push(e.from); });
+  const order = {};
+  const setOrder = () => ranks.forEach(r => cols[r].forEach((n, i) => order[n.id] = i));
+  setOrder();
+  for (let it = 0; it < 6; it++) {
+    const seq = it % 2 ? ranks.slice().reverse() : ranks;
+    seq.forEach(r => {
+      const bc = new Map();
+      cols[r].forEach(n => {
+        const ns = nbr[n.id].filter(id => order[id] !== undefined && T[S.idx.byId[id].type].rank !== r);
+        bc.set(n.id, ns.length ? ns.reduce((s, id) => s + order[id] / Math.max(1, colLen(id)), 0) / ns.length : order[n.id] / Math.max(1, cols[r].length));
+      });
+      cols[r].sort((a, b) => (bc.get(a.id) - bc.get(b.id)) || (ORDER.indexOf(a.type) - ORDER.indexOf(b.type)));
+      cols[r].forEach((n, i) => order[n.id] = i);
+    });
+  }
+  function colLen(id) { return cols[T[S.idx.byId[id].type].rank].length; }
+  const maxLen = Math.max(...ranks.map(r => cols[r].length));
+  const H = maxLen * (NH + VGAP);
+  ranks.forEach((r, ci) => {
+    const c = cols[r], h = c.length * (NH + VGAP);
+    c.forEach((n, i) => { pos[n.id] = { x: ci * (NW + CGAP), y: (H - h) / 2 + i * (NH + VGAP), col: ci }; });
+  });
+  return { pos, ranks, cols, w: ranks.length * (NW + CGAP) - CGAP, h: H };
+}
+function edgePath(a, b) {
+  if (a.col === b.col) { // same column: arc on the right side
+    const x = a.x + NW, y1 = a.y + NH / 2, y2 = b.y + NH / 2, bend = 40 + Math.min(60, Math.abs(y2 - y1) / 4);
+    return `M${x},${y1} C${x + bend},${y1} ${x + bend},${y2} ${x + 4},${y2}`;
+  }
+  if (a.col < b.col) {
+    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x - 4, y2 = b.y + NH / 2, dx = (x2 - x1) / 2;
+    return `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+  }
+  // backwards (e.g. iRule -> virtual): loop below
+  const x1 = a.x, y1 = a.y + NH / 2, x2 = b.x + NW + 4, y2 = b.y + NH / 2;
+  return `M${x1},${y1} C${x1 - 60},${y1 + 50} ${x2 + 60},${y2 + 50} ${x2},${y2}`;
+}
+function trunc(s, n) { return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; }
+function renderGraph(fit) {
+  const svg = $('#graph');
+  const sub = currentSub();
+  $('#graphEmpty').style.display = sub ? 'none' : 'flex';
+  if (!sub) { svg.innerHTML = ''; S.layout = null; return; }
+  const L = layout(sub); S.layout = L; S.sub = sub;
+  const P = L.pos;
+  let s = `<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8d9aa8"/></marker>
+    <marker id="arh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1B2A3A"/></marker></defs><g id="vp">`;
+  L.ranks.forEach((r, ci) => {
+    const types = [...new Set(L.cols[r].map(n => T[n.type].label))].join(' / ');
+    s += `<text class="colhead" x="${ci * (NW + CGAP)}" y="-14">${esc(types)}</text>`;
+  });
+  sub.edges.forEach(e => {
+    const a = P[e.from], b = P[e.to]; if (!a || !b) return;
+    s += `<path class="gedge${e.confidence === 'low' ? ' low' : ''}" data-f="${esc(e.from)}" data-t="${esc(e.to)}" d="${edgePath(a, b)}" marker-end="url(#ar)"><title>${esc(DG.REL_LABEL[e.rel] || e.rel)}${e.note ? ' (' + esc(e.note) + ')' : ''}${e.confidence === 'low' ? ' \u2013 name match only' : ''}</title></path>`;
+  });
+  sub.nodes.forEach(n => {
+    const p = P[n.id]; const c = COLORS[n.type];
+    const cls = ['gnode', n.id === S.sel ? 'root' : '', n.missing ? 'missing' : '', n.system ? 'system' : ''].join(' ');
+    const sc = stateClass(n); const dot = sc ? `<circle cx="${NW - 12}" cy="14" r="4" fill="var(--${sc === 'st-up' ? 'ok' : sc === 'st-down' ? 'signal' : sc === 'st-off' ? 'off' : 'warn'})"/>` : '';
+    s += `<g class="${cls}" data-id="${esc(n.id)}" transform="translate(${p.x},${p.y})" tabindex="0" role="button" aria-label="${esc(T[n.type].label + ' ' + n.fullPath)}">
+      <rect class="box" width="${NW}" height="${NH}" rx="5"/>
+      <rect x="0" y="0" width="38" height="${NH}" rx="5" fill="${c}"/><rect x="30" y="0" width="8" height="${NH}" fill="${c}"/>
+      <text class="tag" x="19" y="${NH / 2 + 3.5}" text-anchor="middle">${T[n.type].short}</text>
+      <text class="nm" x="48" y="18">${esc(trunc(n.name, 26))}</text>
+      <text class="sub" x="48" y="34">${esc(trunc(n.missing ? 'not found on system' : (subline(n) || n.partition), 30))}</text>${dot}
+      <title>${esc(n.fullPath)}</title></g>`;
+  });
+  s += '</g>';
+  svg.innerHTML = s;
+  if (fit) fitView(); else applyView();
+}
+function applyView() { const vp = $('#vp'); if (vp) vp.setAttribute('transform', `translate(${S.view.x},${S.view.y}) scale(${S.view.k})`); }
+function fitView() {
+  if (!S.layout) return;
+  const W = $('#graphWrap').clientWidth, H = $('#graphWrap').clientHeight - 40;
+  const k = Math.min(1.15, Math.max(0.15, Math.min((W - 60) / (S.layout.w + 80), (H - 40) / (S.layout.h + 40))));
+  S.view = { k, x: (W - S.layout.w * k) / 2, y: Math.max(36, (H - S.layout.h * k) / 2 + 20) };
+  applyView();
+}
+function zoomAt(f, cx, cy) {
+  const k = Math.min(3, Math.max(0.1, S.view.k * f));
+  S.view.x = cx - (cx - S.view.x) * (k / S.view.k); S.view.y = cy - (cy - S.view.y) * (k / S.view.k); S.view.k = k; applyView();
+}
+// pan / zoom / pinch
+(function () {
+  const wrap = $('#graphWrap'); const pts = new Map(); let last = null, pinch = null, moved = false;
+  wrap.addEventListener('wheel', e => { e.preventDefault(); const r = wrap.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  wrap.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false; last = { x: e.clientX, y: e.clientY };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+  wrap.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); const r = wrap.getBoundingClientRect();
+      zoomAt(d / pinch, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); pinch = d; moved = true; return; }
+    const dx = e.clientX - last.x, dy = e.clientY - last.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3 || moved) { if (!moved) { wrap.setPointerCapture(e.pointerId); } moved = true; wrap.classList.add('drag'); S.view.x += dx; S.view.y += dy; last = { x: e.clientX, y: e.clientY }; applyView(); }
+  });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; wrap.classList.remove('drag');
+    if (!moved && e.type === 'pointerup') { const g = document.elementFromPoint(e.clientX, e.clientY); const gn = g && g.closest && g.closest('.gnode'); if (gn) onNodeClick(gn.dataset.id, e); } };
+  wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
+  wrap.addEventListener('keydown', e => { if (e.key === 'Enter') { const gn = e.target.closest && e.target.closest('.gnode'); if (gn) onNodeClick(gn.dataset.id, e); } });
+  wrap.addEventListener('mouseover', e => { const gn = e.target.closest && e.target.closest('.gnode'); highlight(gn ? gn.dataset.id : null); });
+  wrap.addEventListener('mouseleave', () => highlight(null));
+})();
+function onNodeClick(id, e) {
+  if (e && (e.detail === 2 || e.shiftKey)) { select(id, true); return; } // re-root
+  S.detailId = id; renderDetail(id);
+  document.querySelectorAll('.gnode').forEach(g => g.classList.toggle('sel', g.dataset.id === id));
+  if (innerWidth <= 860) setMobileView('detail');
+}
+function highlight(id) {
+  const nodes = document.querySelectorAll('.gnode'), edges = document.querySelectorAll('.gedge');
+  if (!id) { nodes.forEach(n => n.classList.remove('dim')); edges.forEach(e => { e.classList.remove('dim', 'hl'); e.setAttribute('marker-end', 'url(#ar)'); }); return; }
+  const near = new Set([id]);
+  edges.forEach(e => { const on = e.dataset.f === id || e.dataset.t === id; if (on) { near.add(e.dataset.f); near.add(e.dataset.t); }
+    e.classList.toggle('hl', on); e.classList.toggle('dim', !on); e.setAttribute('marker-end', on ? 'url(#arh)' : 'url(#ar)'); });
+  nodes.forEach(n => n.classList.toggle('dim', !near.has(n.dataset.id)));
+}
+function renderLegend() {
+  const present = new Set((S.sub ? S.sub.nodes : []).map(n => n.type));
+  $('#legend').innerHTML = ORDER.filter(t => present.has(t)).map(t => `<span><i style="background:${COLORS[t]}"></i>${T[t].label}</span>`).join('') +
+    '<span><i class="ln"></i>iRule name match without keyword</span><span>Double-click a box to trace from it</span>';
+  $('#legend').style.display = present.size ? 'flex' : 'none';
+}
+
+/* ---------- details ---------- */
+function tmsh(n) {
+  const k = (n.attrs || {}).kind || '';
+  switch (n.type) {
+    case 'virtual': return 'tmsh list ltm virtual ' + n.fullPath;
+    case 'pool': return 'tmsh list ltm pool ' + n.fullPath;
+    case 'member': return `tmsh show ltm pool ${n.pool} members { ${n.name} }`;
+    case 'node': return 'tmsh list ltm node ' + n.fullPath;
+    case 'monitor': return `tmsh list ltm monitor ${k || '<type>'} ${n.fullPath}`;
+    case 'profile': return `tmsh list ltm profile ${k || '<type>'} ${n.fullPath}`;
+    case 'persistence': return `tmsh list ltm persistence ${k || '<type>'} ${n.fullPath}`;
+    case 'irule': return 'tmsh list ltm rule ' + n.fullPath;
+    case 'datagroup': return `tmsh list ltm data-group ${(n.attrs || {}).storage || 'internal'} ${n.fullPath}`;
+    case 'policy': return 'tmsh list ltm policy ' + n.fullPath;
+    case 'snatpool': return 'tmsh list ltm snatpool ' + n.fullPath;
+  }
+  return '';
+}
+function relRow(id, rel, note, conf) {
+  const n = S.idx.byId[id]; if (!n) return '';
+  return `<div class="rel" data-id="${esc(id)}" tabindex="0"><i style="background:${COLORS[n.type]}"></i><span class="rn">${esc(n.type === 'member' ? n.name + ' (' + (n.pool || '').split('/').pop() + ')' : n.fullPath)}${n.missing ? '<span class="badge st-down">missing</span>' : ''}</span>
+    <span class="rr">${esc(DG.REL_LABEL[rel] || rel)}${note ? ' (' + esc(note) + ')' : ''}${conf === 'low' ? ', name match only' : ''}</span></div>`;
+}
+function highlightCode(code, refs) {
+  let html = esc(code);
+  refs.forEach(r => { const nm = esc(r); html = html.split(nm).join(`<mark>${nm}</mark>`); });
+  return html;
+}
+function renderDetail(id) {
+  const n = id && S.idx.byId[id]; const el = $('#detail');
+  if (!n) { el.innerHTML = '<div class="d-empty">No object selected.</div>'; return; }
+  const out = S.idx.out[n.id] || [], inc = S.idx.inc[n.id] || [];
+  const imp = DG.impactedVirtuals(S.idx, n.id);
+  const a = Object.assign({}, n.attrs || {});
+  const kv = Object.keys(a).filter(k => a[k] !== '' && a[k] != null).map(k => `<dt>${esc(k)}</dt><dd>${esc(a[k])}</dd>`).join('');
+  const sc = stateClass(n);
+  let codeSec = '';
+  if (n.type === 'irule' && n.code) {
+    const refs = out.map(e => S.idx.byId[e.to]).filter(Boolean).map(x => x.type === 'irule' ? x.name + '::' : x.name).filter(x => x.length > 2);
+    codeSec = `<div class="d-sec"><h4>iRule code (${(n.code.match(/\n/g) || []).length + 1} lines)</h4><pre class="code">${highlightCode(n.code, refs)}</pre></div>`;
+  }
+  el.innerHTML = `<div class="d-head">
+      <span class="d-type"><i style="background:${COLORS[n.type]}"></i>${esc(T[n.type].label)}${n.system ? ', built-in' : ''}${n.draft ? ', draft' : ''}</span>
+      <div class="d-name">${esc(n.name)}${sc ? `<span class="badge ${sc}">${esc(a.state || a.enabled || '')}</span>` : ''}</div>
+      <div class="d-path mono">${esc(n.type === 'member' ? n.pool + ' \u2192 ' + n.fullPath : n.fullPath)}</div>
+      <div class="d-actions">
+        <button class="tbtn" data-act="trace">Trace from here</button>
+        <button class="tbtn" data-act="where">Where-used</button>
+        <button class="tbtn" data-act="impact">Impact (${imp.length} VS)</button>
+      </div></div>
+    ${n.missing ? '<div class="d-sec"><span class="st-down">Referenced, but not found in the configuration that was read.</span></div>' : ''}
+    ${n.placeholder && !n.missing ? '<div class="d-sec note">Not inventoried. Details are only known from the referencing object.</div>' : ''}
+    <div class="d-sec"><h4>tmsh (read-only)</h4><div class="cmd"><code>${esc(tmsh(n))}</code><button class="tbtn" data-act="copycmd">Copy</button></div></div>
+    ${kv ? `<div class="d-sec"><h4>Properties</h4><dl class="kv">${kv}</dl></div>` : ''}
+    <div class="d-sec"><h4>Used by (${inc.length})</h4>${inc.map(e => relRow(e.from, e.rel, e.note, e.confidence)).join('') || '<span class="note">Nothing references this object.</span>'}</div>
+    <div class="d-sec"><h4>Uses (${out.length})</h4>${out.map(e => relRow(e.to, e.rel, e.note, e.confidence)).join('') || '<span class="note">No outgoing references.</span>'}</div>
+    ${codeSec}`;
+  el.onclick = ev => {
+    const r = ev.target.closest('.rel'); if (r) { select(r.dataset.id, true); return; }
+    const b = ev.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'trace') { setDir('down'); select(n.id, true); }
+    if (act === 'where') { setDir('up'); select(n.id, true); }
+    if (act === 'impact') { S.sel = n.id; renderAll(false); setTab('impact'); }
+    if (act === 'copycmd') copy(tmsh(n), 'Command');
+  };
+  el.onkeydown = ev => { if (ev.key === 'Enter') { const r = ev.target.closest('.rel'); if (r) select(r.dataset.id, true); } };
+}
+
+/* ---------- impact ---------- */
+function pathTo(vsId, targetId) {
+  const prev = { [vsId]: null }, q = [vsId];
+  while (q.length) { const c = q.shift(); if (c === targetId) break;
+    (S.idx.out[c] || []).forEach(e => { if (!(e.to in prev)) { prev[e.to] = { from: c, rel: e.rel }; q.push(e.to); } }); }
+  if (!(targetId in prev)) return [];
+  const chain = []; let c = targetId; while (c) { chain.unshift(c); c = prev[c] ? prev[c].from : null; }
+  return chain;
+}
+function renderImpact() {
+  const body = $('#impactBody'); const n = S.sel && S.idx.byId[S.sel];
+  if (!n) { body.innerHTML = '<p class="note">Select an object to see which virtual servers depend on it.</p>'; return; }
+  const imp = DG.impactedVirtuals(S.idx, n.id);
+  const enabled = imp.filter(v => v.attrs.enabled !== 'disabled');
+  const rows = imp.map(v => {
+    const chain = pathTo(v.id, n.id).map(id => S.idx.byId[id]);
+    return `<tr class="click" data-id="${esc(v.id)}"><td class="mono">${esc(v.fullPath)}</td><td class="mono">${esc(v.attrs.destination || '')}</td>
+      <td><span class="${v.attrs.enabled === 'disabled' ? 'st-off' : 'st-up'}">${esc(v.attrs.enabled || '')}</span></td>
+      <td class="chain">${chain.map((x, i) => i === chain.length - 1 ? `<b>${esc(x.name)}</b>` : esc(x.name)).join(' \u203A ')}</td></tr>`;
+  }).join('');
+  body.innerHTML = `<div class="impact-hero"><div class="big ${enabled.length ? 'hot' : ''}">${enabled.length}</div>
+      <div class="what">enabled virtual servers depend on <b>${esc(n.fullPath)}</b>${imp.length !== enabled.length ? `, plus ${imp.length - enabled.length} disabled` : ''}. A change to this ${esc(T[n.type].label.toLowerCase())} reaches all of them.</div></div>
+    <p class="note">The chain shows the shortest reference path. iRule relations come from reading the code, so dynamic names (variables, string building) are not detected.</p>
+    <div class="row" style="margin-bottom:10px"><button class="tbtn" id="impMd">Copy as Markdown table</button></div>
+    ${imp.length ? `<table><thead><tr><th>Virtual server</th><th>Destination</th><th>State</th><th>Reference path</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No virtual server references this object.</p>'}`;
+  body.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { setTab('graph'); select(tr.dataset.id, true); });
+  $('#impMd').onclick = () => {
+    const md = `Impact of ${n.fullPath} (${T[n.type].label})\n\n| Virtual server | Destination | State | Path |\n|---|---|---|---|\n` +
+      imp.map(v => `| ${v.fullPath} | ${v.attrs.destination || ''} | ${v.attrs.enabled || ''} | ${pathTo(v.id, n.id).map(id => S.idx.byId[id].name).join(' > ')} |`).join('\n');
+    copy(md, 'Impact table');
+  };
+}
+
+/* ---------- report ---------- */
+function renderReport() {
+  const r = DG.report(S.graph, S.idx); const m = S.graph.meta || {};
+  const inPart = n => S.part === '*' || n.partition === S.part;
+  const unused = r.unused.filter(inPart), missing = r.missing.filter(inPart), down = r.poolsWithoutUpMembers.filter(inPart);
+  $('#nReport').textContent = unused.length + missing.length ? `(${unused.length + missing.length})` : '';
+  const grouped = {}; unused.forEach(n => (grouped[n.type] = grouped[n.type] || []).push(n));
+  const tbl = (arr, extra) => `<table><thead><tr><th>Object</th><th>Type</th><th>Partition</th><th>${extra || 'Details'}</th></tr></thead><tbody>${arr.map(n =>
+    `<tr class="click" data-id="${esc(n.id)}"><td class="mono"><span class="tdot" style="background:${COLORS[n.type]}"></span>${esc(n.fullPath)}</td><td>${esc(T[n.type].label)}</td><td>${esc(n.partition)}</td><td>${esc(subline(n))}</td></tr>`).join('')}</tbody></table>`;
+  let h = '';
+  h += `<h3 class="sec">Unreferenced objects <small>${unused.length} candidates for clean-up</small></h3>
+    <p class="note">Nothing in LTM points to these objects. Check before deleting: data groups, iRules and monitors can also be used by APM, AFM, ASM, GTM/DNS, iRules LX or referenced dynamically from iRule variables.${m.fullInventory ? '' : ' Monitor, profile and persistence inventory was skipped.'}</p>`;
+  h += ORDER.filter(t => grouped[t]).map(t => `<h3 class="sec">${esc(T[t].label)} <small>${grouped[t].length}</small></h3>${tbl(grouped[t].sort((a, b) => a.fullPath.localeCompare(b.fullPath)))}`).join('') || '<p class="note">None found.</p>';
+  h += `<h3 class="sec">Broken references <small>${missing.length}</small></h3>` + (missing.length ? tbl(missing, 'Referenced as') : '<p class="note">Every reference points to an existing object.</p>');
+  h += `<h3 class="sec">Pools without an available member <small>${down.length}</small></h3>` + (down.length ? tbl(down) : '<p class="note">Every pool has at least one member in state up (configuration status at read time).</p>');
+  if ((m.warnings || []).length) h += `<h3 class="sec">Read warnings <small>${m.warnings.length}</small></h3><p class="note">These endpoints could not be read. Usually a module that is not provisioned or a role without access.</p><pre class="code">${esc(m.warnings.join('\n'))}</pre>`;
+  $('#reportBody').innerHTML = h;
+  $('#reportBody').querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { setTab('graph'); setDir('up'); select(tr.dataset.id, true); });
+}
+
+/* ---------- edges table ---------- */
+function edgeRows() {
+  const q = ($('#edgeQ').value || '').toLowerCase();
+  return S.graph.edges.filter(e => {
+    const a = S.idx.byId[e.from], b = S.idx.byId[e.to];
+    if (!a || !b) return false;
+    if (S.part !== '*' && a.partition !== S.part && b.partition !== S.part) return false;
+    if (!S.showSystem && (a.system || b.system)) return false;
+    if (!S.showLow && e.confidence === 'low') return false;
+    return !q || (a.fullPath + ' ' + b.fullPath + ' ' + e.rel).toLowerCase().includes(q);
+  });
+}
+function renderEdges() {
+  const rows = edgeRows(); $('#nEdges').textContent = `(${rows.length})`;
+  const lim = rows.slice(0, 1500);
+  $('#edgesBody').innerHTML = `<table><thead><tr><th>From</th><th>Relation</th><th>To</th></tr></thead><tbody>${lim.map(e => {
+    const a = S.idx.byId[e.from], b = S.idx.byId[e.to];
+    return `<tr><td class="mono"><span class="tdot" style="background:${COLORS[a.type]}"></span>${esc(a.type === 'member' ? a.name : a.fullPath)}</td><td>${esc(DG.REL_LABEL[e.rel] || e.rel)}${e.confidence === 'low' ? ' <span class="badge st-warn">name match</span>' : ''}</td><td class="mono"><span class="tdot" style="background:${COLORS[b.type]}"></span>${esc(b.type === 'member' ? b.name : b.fullPath)}</td></tr>`;
+  }).join('')}</tbody></table>${rows.length > lim.length ? `<p class="note">Showing 1,500 of ${rows.length}. Export CSV for the full list.</p>` : ''}`;
+}
+$('#edgeQ').addEventListener('input', () => renderEdges());
+$('#expCsv').onclick = () => {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = ['from_type,from,relation,to_type,to,confidence,note'].concat(edgeRows().map(e => {
+    const a = S.idx.byId[e.from], b = S.idx.byId[e.to];
+    return [a.type, a.type === 'member' ? a.pool + '|' + a.fullPath : a.fullPath, e.rel, b.type, b.type === 'member' ? b.pool + '|' + b.fullPath : b.fullPath, e.confidence, e.note].map(q).join(',');
+  }));
+  download('bigip-dependencies.csv', lines.join('\n'), 'text/csv');
+};
+$('#expJson').onclick = () => {
+  const g = JSON.parse(JSON.stringify(S.graph)); g.nodes.forEach(n => delete n.code);
+  download('bigip-dependency-graph.json', JSON.stringify(g, null, 2), 'application/json');
+};
+$('#expSvg').onclick = () => {
+  if (!S.layout) return toast('Nothing to export');
+  const css = [...document.styleSheets].map(ss => { try { return [...ss.cssRules].map(r => r.cssText).filter(t => /\.g(node|edge)|colhead/.test(t)).join('\n'); } catch (e) { return ''; } }).join('\n');
+  const vp = $('#vp').cloneNode(true); vp.setAttribute('transform', 'translate(40,40)');
+  const defs = $('#graph defs').outerHTML;
+  const w = S.layout.w + 120, h = S.layout.h + 100;
+  const rootVars = `:root{--ok:#2E9E6A;--signal:#D7263D;--off:#8A96A3;--warn:#C98A12;--text:#1B2A3A;--mute:#5B6B7C;--ink:#1B2A3A;--sans:Segoe UI,Arial,sans-serif;--mono:Consolas,monospace}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><style>${rootVars}\n${css}</style><rect width="100%" height="100%" fill="#EEF1F4"/>${defs}${vp.outerHTML}</svg>`;
+  download('dependency-' + (S.idx.byId[S.sel].name || 'graph') + '.svg', svg, 'image/svg+xml');
+};
+$('#expMmd').onclick = () => {
+  if (!S.sub) return toast('Nothing to export');
+  const ids = new Map(); let i = 0; const nid = id => { if (!ids.has(id)) ids.set(id, 'n' + (i++)); return ids.get(id); };
+  const q = s => String(s).replace(/"/g, "'");
+  let out = 'flowchart LR\n';
+  S.sub.nodes.forEach(n => { out += `  ${nid(n.id)}["${T[n.type].short}: ${q(n.type === 'member' ? n.name : n.fullPath)}"]\n`; });
+  S.sub.edges.forEach(e => { out += `  ${nid(e.from)} ${e.confidence === 'low' ? '-.->' : '-->'}|${q(DG.REL_LABEL[e.rel] || e.rel)}| ${nid(e.to)}\n`; });
+  ORDER.forEach(t => { const ns = S.sub.nodes.filter(n => n.type === t).map(n => nid(n.id)); if (ns.length) out += `  style ${ns.join(',')} stroke:${COLORS[t]},stroke-width:2px\n`; });
+  copy(out, 'Mermaid diagram');
+};
+
+/* ---------- tabs, direction, zoom ---------- */
+function setTab(t) {
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + t));
+  S.tab = t; if (t === 'graph') { renderGraph(!S.layout); } if (t === 'impact') renderImpact(); if (t === 'report') renderReport(); if (t === 'edges') renderEdges();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function setDir(d) { S.dir = d; document.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dir === d)); }
+document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { setDir(b.dataset.dir); renderGraph(true); renderLegend(); });
+$('#depth').addEventListener('input', e => { S.depth = +e.target.value; $('#depthV').textContent = S.depth; renderGraph(true); renderLegend(); });
+$('#zIn').onclick = () => { const w = $('#graphWrap'); zoomAt(1.2, w.clientWidth / 2, w.clientHeight / 2); };
+$('#zOut').onclick = () => { const w = $('#graphWrap'); zoomAt(1 / 1.2, w.clientWidth / 2, w.clientHeight / 2); };
+$('#zFit').onclick = fitView;
+$('#btnReload').onclick = () => load();
+$('#modeSel').onchange = e => { S.mode = e.target.value; load(); };
+function setMobileView(v) { $('#main').dataset.view = v; document.querySelectorAll('[data-mv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mv === v)); if (v === 'center') renderGraph(true); }
+document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => setMobileView(b.dataset.mv));
+window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(fitView, 150); });
+
+function renderAll(fit) {
+  if (!S.graph) return;
+  renderGraph(fit); renderLegend(); S.detailId = S.sel; renderDetail(S.sel);
+  if (S.tab === 'impact') renderImpact(); if (S.tab === 'report') renderReport(); if (S.tab === 'edges') renderEdges();
+  const r = DG.report(S.graph, S.idx); const c = r.unused.length + r.missing.length; $('#nReport').textContent = c ? `(${c})` : '';
+  $('#nEdges').textContent = `(${S.graph.edges.length})`;
+}
+
+/* ---------- start ---------- */
+try { const h = decodeURIComponent(location.hash.slice(1)); if (h) S.sel = h; } catch (e) {}
+S.tab = 'graph';
+api('/shared/lxtools/dependency-graph?action=info').then(info => {
+  if (info && info.serverMode) { S.mode = 'server'; $('#modeSel').value = 'server'; }
+  else { $('#modeSel').querySelector('[value=server]').disabled = true; $('#modeSel').querySelector('[value=server]').textContent = 'Server (disabled)'; }
+  load();
+}).catch(e => {
+  if (e instanceof AuthError) { openLogin(); return; }
+  $('#modeSel').querySelector('[value=server]').disabled = true;
+  load();
+});
+})();
+</script>
+</body>
+</html>

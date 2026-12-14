@@ -1,0 +1,5 @@
+{
+  "allowServerMode": false,
+  "registerTemplate": true,
+  "concurrency": 6
+}
