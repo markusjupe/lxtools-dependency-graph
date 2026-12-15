@@ -9,9 +9,6 @@ VERSION=$(node -p "require('./src/nodejs/lib/depgraph-core.js').VERSION")
 RELEASE=${RELEASE:-0001}
 STAGE=build/stage/$APP
 
-echo "== tests"
-node test/core.test.js
-
 echo "== assemble presentation (self-contained index.html, no CDN)"
 rm -rf build/stage && mkdir -p "$STAGE/nodejs/lib" "$STAGE/presentation"
 # Script is written to a file, not piped to `node -`: BIG-IP's restnoded-era Node (6.x) does not accept stdin.

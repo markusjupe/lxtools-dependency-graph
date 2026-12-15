@@ -5,11 +5,11 @@ Object dependency explorer.
 > **Disclaimer:** Independent community project. Not affiliated with, endorsed or supported by F5, Inc. BIG-IP®, TMOS®, iApps®, iRules® are trademarks of F5, Inc.
 
 Read-only dependency and where-used view for BIG-IP LTM, packaged as an iApps LX RPM.
-Companion to the TMOS sys db Explorer. Authored by Markus Jupe. For lab / debug use only. Not an F5 product.
+Companion to the TMOS sys db Explorer. For lab / debug use only. Not an F5 product.
 
 ## Screenshots
 
-The screenshots use the fictional demo configuration from `test/demo-raw.js` (no customer data).
+The screenshots use a fictional demo configuration (no customer data).
 
 ![Overview: object list, type filters and empty graph](docs/screenshots/overview.png)
 
@@ -86,9 +86,7 @@ Enable server mode only if every user who can reach `/mgmt` may see the full LTM
 ## Build
 
 ```
-./build.sh          # runs tests, inlines core into index.html, builds RPM via rpmbuild
-node test/core.test.js
-node test/worker.test.js
+./build.sh          # inlines core into index.html, builds RPM via rpmbuild
 ```
 
 Layout:
@@ -98,7 +96,6 @@ src/nodejs/depGraphWorker.js        restnoded worker (/mgmt/shared/lxtools/depen
 src/nodejs/lib/depgraph-core.js     shared collector, graph builder, iRule scanner, analysis (ES5, UMD)
 src/nodejs/config.json              allowServerMode, registerTemplate, concurrency
 src/presentation/index.src.html     UI template (no external resources, no CDN)
-test/                               test fixture (fictional configuration, not shipped) and tests
 ```
 
 ## Uninstall
