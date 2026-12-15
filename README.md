@@ -21,23 +21,7 @@ The screenshots use a fictional demo configuration (no customer data).
 
 ![Hide objects with 0× enabled](docs/screenshots/hide-zero-filter.png)
 
-*With "Hide objects with 0×" enabled, non-virtual objects that nothing references are removed from the list and the type counts (here: Pool 9 → 7).*
-
-![Unused and broken references](docs/screenshots/unused-broken.png)
-
 *Unused & broken: unreferenced objects, broken references and pools without an available member.*
-
-## What it shows
-
-```
-Virtual Server ─┬─ default / last-hop pool ── Pool ── Member ── Node ── Monitor
-                ├─ iRules ──(code scan)──► pools, data groups, procs (call), snatpools, virtuals
-                ├─ LTM policies ──(forward actions)──► pools / virtuals / snatpools
-                ├─ profiles (with context) ──defaults-from──► parent profile
-                ├─ persistence + fallback persistence
-                └─ SNAT pool
-Pool / Member / Node ── monitor rule (incl. "min n of {…}"), monitor defaults-from chain
-```
 
 - **Uses**: everything an object depends on (down to members, nodes, monitors).
 - **Where-used**: every object that references it, up to the virtual servers.
